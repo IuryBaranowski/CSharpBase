@@ -1,0 +1,81 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "Iury",
+  "classifications": [
+    "Web",
+    "Web API",
+    "PostgreSQL"
+  ],
+  "identity": "Iury.CSharpBase.Api",
+  "name": "CSharpBase API (.NET 11 + PostgreSQL)",
+  "shortName": "csharp-base",
+  "sourceName": "CSharpBase",
+  "preferNameDirectory": true,
+  "guids": [
+    "deb5a6fc-6aa8-43e3-a1eb-abe79d43323f"
+  ],
+  "tags": {
+    "language": "C#",
+    "type": "project"
+  },
+  "sources": [
+    {
+      "modifiers": [
+        {
+          "exclude": [
+            ".git/**",
+            ".vs/**",
+            ".idea/**",
+            ".vscode/**",
+            "**/bin/**",
+            "**/obj/**",
+            "**/artifacts/**",
+            "**/.env*",
+            "**/Local.Secrets.props",
+            "**/secrets.json",
+            "**/appsettings.*.local.json",
+            "**/appsettings.*.Local.json",
+            "**/appsettings.Local.json",
+            "**/*.user",
+            "**/*.pem",
+            "**/*.pfx",
+            "**/*.key",
+            "**/*.log",
+            "**/*.db",
+            "**/*.csproj.user",
+            "**/*.suo",
+            "**/TestResults/**"
+          ]
+        }
+      ],
+      "include": [
+        "Api/**/*.cs",
+        "Domain/**/*.cs",
+        "IoC/**/*.cs",
+        "Repository/**/*.cs",
+        "*/**/*.csproj",
+        "Api/appsettings.json",
+        "Api/appsettings.Development.json",
+        "scripts/*.ps1",
+        "checks/*.cs",
+        "Directory.*.props",
+        "global.json",
+        "dotnet-tools.json",
+        "*.slnx",
+        "README.md",
+        "Dockerfile",
+        "compose.yaml",
+        ".github/workflows/ci.yml",
+        ".dockerignore",
+        ".gitignore",
+        ".gitattributes",
+        ".editorconfig"
+      ]
+    }
+  ],
+  "primaryOutputs": [
+    {
+      "path": "CSharpBase.slnx"
+    }
+  ]
+}

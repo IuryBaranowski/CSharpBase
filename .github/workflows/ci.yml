@@ -1,0 +1,40 @@
+name: Verify API
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: csharp_base_ci
+          POSTGRES_PASSWORD: ${{ github.run_id }}-${{ github.run_attempt }}-ci
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d csharp_base_ci"
+          --health-interval 5s --health-timeout 3s --health-retries 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '11.0.x'
+      - name: Build, audit, migrations and checks
+        shell: pwsh
+        env:
+          TEST_POSTGRES: "Host=127.0.0.1;Port=${{ job.services.postgres.ports[5432] }};Database=csharp_base_ci;Username=postgres;Password=${{ github.run_id }}-${{ github.run_attempt }}-ci"
+        run: ./scripts/verify.ps1 -Postgres
+      - name: Validate Compose and build image
+        env:
+          POSTGRES_PASSWORD: temporary
+          JWT_KEY: temporary
+        run: |
+          docker compose config --quiet
+          docker build -t api-ci .
+

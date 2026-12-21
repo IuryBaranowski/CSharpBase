@@ -1,0 +1,51 @@
+x-connection: &connection "Host=postgres;Database=app;Username=app;Password=${POSTGRES_PASSWORD:?Run setup.ps1 -Docker}"
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_DB: app
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run setup.ps1 -Docker}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "app", "-d", "app"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  migrate:
+    build: .
+    entrypoint: ["./efbundle"]
+    environment:
+      ConnectionStrings__Default: *connection
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    build: .
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Default: *connection
+      Jwt__Key: ${JWT_KEY:?Run setup.ps1 -Docker}
+    ports:
+      - "127.0.0.1:5050:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - /bin/bash
+        - -ec
+        - |
+          exec 3<>/dev/tcp/127.0.0.1/8080
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3
+          grep -qE '^HTTP/1\.[01] 200 ' <&3
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 15s
+volumes:
+  pgdata:
