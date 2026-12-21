@@ -1,32 +1,32 @@
 # CSharpBase
 
-Modelo de API com .NET 11, PostgreSQL, EF Core e JWT local. A solução contém quatro projetos. A única entidade inicial é User.
+A .NET 11 API template with PostgreSQL, EF Core and local JWT authentication. The solution starts with one entity, `User`, and four projects.
 
-| Projeto | Responsabilidade |
+| Project | Responsibility |
 |---|---|
-| Api | Controllers, DTOs, FluentValidation, JWT, middlewares e documentação OpenAPI |
-| Domain | Entidades, serviços, contratos de repositório e transações |
-| IoC | Registro dos serviços, persistência e configuração da conexão |
-| Repository | DbContext, mapeamentos, migrations e operações no PostgreSQL |
+| Api | Controllers, DTOs, FluentValidation, JWT, middleware and OpenAPI documentation |
+| Domain | Entities, services, repository interfaces and transaction contracts |
+| IoC | Service registration, persistence and connection settings |
+| Repository | DbContext, mappings, migrations and PostgreSQL operations |
 
-O domínio não depende da API nem do Entity Framework. A API chama os serviços por interfaces. IoC liga os contratos às implementações em cada requisição.
+The API calls services through interfaces. IoC connects those interfaces to their implementations for each request. The domain has no dependency on the API or Entity Framework.
 
-## Criar outra solução
+## Create a new solution
 
-Na raiz do repositório original, instale o template local uma vez. Gere a nova solução fora da pasta original.
+Install the template once from the original repository root. Generate new solutions outside that folder.
 
 ```powershell
 dotnet new install .
 Set-Location ..
-dotnet new csharp-base -n MinhaApi
-Set-Location MinhaApi
+dotnet new csharp-base -n MyApi
+Set-Location MyApi
 ```
 
-O template cria a solução, substitui o nome no Swagger, no Dockerfile e nas configurações do JWT, e gera um identificador de segredos próprio. Os projetos mantêm os nomes Api, Domain, Repository e IoC. O diretório gerado não inclui o instalador do template nem configurações locais.
+The template uses your solution name in Swagger, the Dockerfile and JWT settings. It generates a unique secrets ID and keeps the four project names. Generated solutions exclude the template installer and local settings.
 
-## Primeira execução local
+## Run locally
 
-Use o SDK .NET 11, PowerShell 7.1 ou superior e um PostgreSQL acessível. Também é possível usar o ambiente Docker da próxima seção. Execute os comandos na raiz da solução desejada.
+Install the .NET 11 SDK and PowerShell 7.1 or later. Use a dedicated PostgreSQL database or follow the Docker instructions below. Run these commands from the solution root.
 
 ```powershell
 $env:ASPNETCORE_ENVIRONMENT = 'Development'
@@ -36,60 +36,63 @@ $env:DOTNET_ENVIRONMENT = 'Development'
 dotnet run --project Api -- --urls http://localhost:5050
 ```
 
-O setup restaura a ferramenta local dotnet-ef, gera Local.Secrets.props exclusivo da cópia e solicita a conexão apenas se estiver ausente. Gera uma chave JWT aleatória quando necessário. A conexão pode seguir o formato `Host=localhost;Port=5432;Database=app;Username=usuario;Password=senha`. Confira o banco antes de confirmar a aplicação das migrations. Para criar uma nova migration use `./scripts/create-migration.ps1 -Name MinhaAlteracao`.
+Setup restores the local dotnet-ef tool and creates a unique `Local.Secrets.props` for this copy. It prompts for a missing connection string and generates a random JWT key if needed. A typical connection string looks like `Host=localhost;Port=5432;Database=app;Username=app;Password=your-password`. Check the target database before confirming migrations.
 
-O identificador local substitui o identificador padrão vinculado ao caminho da solução. Ao migrar de uma versão anterior da base, os segredos antigos permanecem no armazenamento anterior. Configure os dados novamente na primeira execução. Preserve Local.Secrets.props na sua máquina e nunca o versione.
+The local ID overrides the default ID derived from the solution path. When upgrading an earlier copy, the original secrets remain in their previous store. Configure them again during setup. Keep `Local.Secrets.props` on your machine and out of version control.
 
-Nas próximas execuções, defina as duas variáveis de ambiente e use o último comando. Use User Secrets apenas para desenvolvimento. Para outros ambientes, forneça ConnectionStrings__Default, Jwt__Key (pelo menos 32 bytes aleatórios em Base64), Jwt__Issuer e Jwt__Audience por configuração externa. Aplique as migrations explicitamente. Configure HTTPS antes de expor a aplicação.
+For subsequent runs, set both environment variables and run the last command. Use User Secrets only in development. In other environments, supply `ConnectionStrings__Default`, `Jwt__Key` (at least 32 random bytes encoded in Base64), `Jwt__Issuer` and `Jwt__Audience` through external configuration. Apply migrations explicitly and configure HTTPS before exposing the API.
 
-## Ambiente Docker opcional
+## Run with Docker
 
 ```powershell
 ./scripts/setup.ps1 -Docker
 docker compose up -d --build
-docker compose down
 ```
 
-O setup cria um .env local e recusa sobrescrita. O Compose inicia o PostgreSQL 17 em uma rede interna ao projeto, aplica o pacote de migrations via serviço migrate e inicia a API em Development em http://localhost:5050. A porta do PostgreSQL não é publicada. O volume pgdata persiste após o comando down. Guarde o .env enquanto reutilizar o volume. O banco deste ambiente usa credenciais próprias de desenvolvimento. O Dockerfile publica a API como usuário sem privilégios.
+Setup creates a local `.env` file and refuses to overwrite an existing one. Compose starts PostgreSQL 17 on the project network, runs the migration bundle through the migrate service and starts the API in Development at http://localhost:5050. The API runs as a non-root user. PostgreSQL has no published host port.
+
+Stop the environment with `docker compose down`. The pgdata volume persists. Keep the same .env file while reusing it.
 
 ## Endpoints
 
-| Método e rota | Acesso | Resultado |
+| Method and path | Access | Result |
 |---|---|---|
-| POST /auth/login | Público | JWT e validade em UTC ou 401 |
-| GET /health/live | Público | 200 quando o processo responde |
-| GET /health e /health/ready | Público | 200 com conexão disponível, 503 se o banco estiver indisponível |
-| GET /swagger | Development | Interface de teste |
+| POST /auth/login | Public | JWT and UTC expiration time, or 401 for invalid credentials |
+| GET /health/live | Public | 200 when the process responds |
+| GET /health and /health/ready | Public | 200 when the database is reachable, otherwise 503 |
+| GET /swagger | Development | Interactive API documentation |
 
-A base não cria usuários automaticamente. Quando seu projeto tiver um usuário cadastrado, use as credenciais dele no [Swagger](http://localhost:5050/swagger). Cole apenas o accessToken em **Authorize**. O login não retorna a entidade. PasswordHash é ignorado na serialização. A exclusão lógica impede novos logins. Tokens já emitidos podem ser aceitos até o vencimento.
+The template creates no default accounts. Once your application has a user, submit their credentials in [Swagger](http://localhost:5050/swagger). Paste only the accessToken value into **Authorize**. Login returns a token response. JSON serialization excludes PasswordHash. Soft deletion blocks new logins. Previously issued tokens can remain valid until expiration.
 
-## Verificação e CI
+## Verification and CI
 
 ```powershell
 ./scripts/verify.ps1
 ```
 
-O script restaura ferramentas e pacotes, compila em Release, verifica formatação e alterações de modelo sem migration e executa checks/Smoke.cs. Os testes usam SQLite em memória e um servidor HTTP temporário em localhost. Não exigem JWT ou conexão locais. As versões dos projetos estão centralizadas em Directory.Packages.props e as regras de compilação e auditoria em Directory.Build.props. O global.json seleciona o SDK estável da série 11.0.
+The script restores tools and packages, builds in Release mode, checks formatting and pending model changes, and runs `checks/Smoke.cs`. The checks use in-memory SQLite and a temporary local HTTP server. They require no local JWT or database settings. Run them separately with `dotnet run --file checks/Smoke.cs`.
 
-Para incluir PostgreSQL, configure TEST_POSTGRES apontando exclusivamente para um banco descartável chamado csharp_base_ci em localhost ou 127.0.0.1 e execute `./scripts/verify.ps1 -Postgres`. O teste aplica migrations nesse banco, verifica concorrência e exclusão lógica e remove seu registro de teste. Os dois arquivos de verificação rodam diretamente pelo SDK, sem projeto adicional na solução.
+To include PostgreSQL, point TEST_POSTGRES exclusively at a disposable database named csharp_base_ci on localhost or 127.0.0.1. Run `./scripts/verify.ps1 -Postgres`. This check applies migrations, verifies concurrency and soft deletion, and removes its test record. Both check files run directly through the SDK without adding projects.
 
-O workflow .github/workflows/ci.yml roda em push e pull request. Usa um serviço PostgreSQL descartável, valida o Compose e compila a imagem. Não publica imagens e não faz deploy. Para uma checagem isolada, use `dotnet run --file checks/Smoke.cs`.
+The workflow in .github/workflows/ci.yml runs on pushes and pull requests. It uses a disposable PostgreSQL service, validates Compose and builds the Docker image. It does not publish images or deploy the API.
 
-## Estender a base
+Directory.Packages.props centralizes project package versions. Directory.Build.props defines build and audit settings. The global.json file selects a stable 11.0 SDK.
 
-1. Crie a entidade e o contrato em Domain. Implemente o serviço em Domain/Services.
-2. Crie o mapeamento em Repository/Configurations herdando de BaseEntityConfiguration. O contexto registra as configurações automaticamente. Para operações simples injete `IRepository<Entidade, Guid>`. Para consultas específicas estenda BaseRepository como em UserRepository. FindAsync retorna uma entidade rastreada. Altere seus campos e chame SaveChangesAsync para persistir.
-3. Registre os serviços em IoC/ServiceInitializer.cs e os repositórios em IoC/RepositoryInitializer.cs. Controllers exigem JWT por padrão. Use [AllowAnonymous] apenas para rotas públicas.
-4. Gere e revise a migration antes de aplicá-la.
+## Extend the application
+
+1. Define the entity and its contract in Domain. Implement its service in Domain/Services.
+2. Derive the mapping from BaseEntityConfiguration in Repository/Configurations. The context registers mappings automatically. Inject `IRepository<TEntity, Guid>` for standard operations or extend BaseRepository for custom queries, as UserRepository does.
+3. Register services in IoC/ServiceInitializer.cs and repositories in IoC/RepositoryInitializer.cs. Controllers require JWT authentication by default. Use [AllowAnonymous] only for public routes.
+4. Create a migration with `./scripts/create-migration.ps1 -Name MyChange`. Review it before applying it. The equivalent EF Core commands are below.
 
 ```powershell
-dotnet ef migrations add NomeDaAlteracao --project Repository --startup-project Api
+dotnet ef migrations add MyChange --project Repository --startup-project Api
 dotnet ef database update --project Repository --startup-project Api
 ```
 
-## Usar o repositório
+## Repository usage
 
-As entidades ficam em `Domain/Data/Entities` e herdam de `BaseEntity`, definida em `_Base/BaseEntity.cs`. A classe reúne Id (Guid), CreatedBy, UpdatedBy, CreatedAt, UpdatedAt e DeletedAt. O repositório genérico aceita também outras chaves via `IEntity<TKey>`. O exemplo abaixo usa `IUserRepository users` e um `CancellationToken ct`.
+Entities live in Domain/Data/Entities. BaseEntity provides a Guid ID, Version, CreatedBy, UpdatedBy, CreatedAt, UpdatedAt and DeletedAt. The generic repository supports other key types through `IEntity<TKey>`. This example assumes an IUserRepository named users and a CancellationToken named ct.
 
 ```csharp
 var page = await users.GetPagedAsync(
@@ -104,38 +107,38 @@ var lastChange = await users.MaxAsync(u => (DateTimeOffset?)u.UpdatedAt, ct: ct)
 var removed = users.QueryDeleted(u => u.UpdatedBy == "admin");
 ```
 
-- `GetAsync`, `GetByIdsAsync`, `GetAllAsync` e `Query` leem sem rastrear. `FindAsync` rastreia para edição. `Query` e `QueryDeleted` permitem compor LINQ antes de executar a consulta dentro do escopo atual.
-- `GetPagedAsync` retorna Rows, RowCount, Page e PageCount, com páginas a partir de 1. Omita select para retornar entidades. A ordenação usa Id para desempatar. Projete apenas campos públicos nas respostas da API, omitindo PasswordHash.
-- `CountAsync`, `ExistsAsync`, `MinAsync` e `MaxAsync` consideram apenas ativos. Para mínimo ou máximo sobre um conjunto vazio, use um seletor anulável.
-- `InsertAsync`, `UpdateAsync`, `UpdatePartialAsync(id, entidade => ..., actorId, ct)` e `DeleteAsync` salvam imediatamente. Na atualização completa envie todos os campos escalares editáveis. Para agrupar mudanças, use Add, FindAsync ou Remove e finalize com `SaveChangesAsync(ct, actorId)`. O salvamento explícito abrange todas as alterações pendentes do contexto. As gravações imediatas rejeitam mudanças pendentes de outras entidades.
-- `InsertRangeAsync` e `UpdateRangeAsync` recebem entidades. `DeleteRangeAsync` e `HardDeleteRangeAsync` recebem IDs. Cada lote retorna as entidades afetadas e usa um único SaveChanges. Atualizações em lote exigem IDs únicos. IDs ausentes são ignorados em lote. Alterações individuais de registros ausentes lançam KeyNotFoundException.
-- Remove e DeleteAsync fazem exclusão lógica. O login ignora usuários excluídos e o nome continua reservado. HardDeleteAsync e HardDeleteRangeAsync apagam definitivamente, inclusive itens já excluídos logicamente.
-- A auditoria usa primeiro o actorId explícito, depois o identificador do JWT e, por último, `system`. Nunca aceite actorId diretamente de um formulário. O contexto grava datas em UTC, preserva a criação e registra o responsável pela exclusão em UpdatedBy. A migration AddEntityAudit atribui a registros anteriores a data de aplicação e o marcador `migration`, pois não há histórico anterior.
+- GetAsync, GetByIdsAsync, GetAllAsync and Query return untracked results. FindAsync tracks the entity for editing. Compose LINQ with Query or QueryDeleted within the current scope.
+- GetPagedAsync returns Rows, RowCount, Page, PageSize and PageCount. Pages start at 1. Omit select to retrieve entities. Id breaks sorting ties. Project only public fields into API responses.
+- CountAsync, ExistsAsync, MinAsync and MaxAsync consider active records. Use a nullable selector for minimum or maximum over a potentially empty set.
+- InsertAsync, UpdateAsync, UpdatePartialAsync and DeleteAsync save immediately. Supply all editable scalar fields for full updates. For grouped changes, use Add, FindAsync or Remove followed by SaveChangesAsync. Explicit saves persist all pending context changes. Immediate writes reject unrelated pending changes.
+- InsertRangeAsync and UpdateRangeAsync take entities. DeleteRangeAsync and HardDeleteRangeAsync take IDs. Each batch returns the affected entities and uses at most one save. Batch updates require unique IDs. Batches skip missing records. Individual changes to missing records throw KeyNotFoundException.
+- Remove and DeleteAsync perform soft deletion. Deleted usernames stay reserved. HardDeleteAsync and HardDeleteRangeAsync permanently remove matching records, including previously deleted ones.
+- Audit fields use the explicit actorId first, then the JWT user ID, then system. Never take actorId directly from a form. The context records UTC timestamps, preserves creation details and stores the deleting user in UpdatedBy. AddEntityAudit marks older records with the migration timestamp and the actor migration.
 
-### Concorrência e operações diretas
+### Concurrency and direct operations
 
-No PostgreSQL, Version é mapeada para xmin. Preserve a versão recebida na leitura ao montar um objeto desconectado para UpdateAsync ou UpdateRangeAsync. Conflitos de versão geram HTTP 409. A migration de concorrência registra a mudança no modelo sem criar uma coluna de sistema. Operações parciais por ID carregam a versão atual no servidor.
+PostgreSQL maps Version to xmin. Preserve the original version when constructing detached objects for UpdateAsync or UpdateRangeAsync. Version conflicts produce HTTP 409. The concurrency migration records the mapping without creating a system column. Partial updates by ID load the current version on the server.
 
-Para grandes volumes use um escopo sem entidades desse tipo rastreadas. As operações abaixo executam SQL diretamente e retornam a contagem afetada. Não dependem de SaveChanges. O filtro deve incluir a versão esperada quando for necessário controle de concorrência.
+Direct operations execute SQL immediately and return the affected row count. Use a scope without tracked entities of that type. Include the expected version in the filter when concurrency checks are necessary.
 
-- ExecuteUpdateAsync recebe filtro, seletor de campo escalar e valor, preservando chaves e auditoria.
-- ExecuteSoftDeleteAsync marca os ativos como excluídos e atualiza o responsável e a data.
-- ExecuteDeleteAsync remove fisicamente todos os registros correspondentes, inclusive os já excluídos logicamente.
+- ExecuteUpdateAsync takes a filter, an editable scalar property and a value. It protects keys and sets audit fields.
+- ExecuteSoftDeleteAsync marks active records as deleted and updates the actor and timestamp.
+- ExecuteDeleteAsync permanently removes all matches, including soft-deleted records.
 
-## Serviços e pesquisa
+## Services and search
 
-Use `BaseService<TEntity, TRepository>` para entidades com Guid. Cada serviço pode expor só o contrato necessário, como IUserService, ou estender IBaseService se todas as operações forem adequadas. O serviço base oferece leitura, gravação individual e em lote, atualização parcial e exclusão lógica. Exclusão física exige acesso explícito ao repositório.
+Use `BaseService<TEntity, TRepository>` for Guid-based entities. Expose a focused service contract like IUserService or extend IBaseService when all its operations apply. The base service supports reads, individual and batch writes, partial updates and soft deletion. Permanent deletion requires explicit repository access.
 
-`BaseSearchParameter` começa na página 1 com 20 registros. Aceita de 1 a 100 registros por página. OrderBy aceita Id, CreatedAt, CreatedBy, UpdatedAt e UpdatedBy. Use IsDesc para inverter a ordem. Sobrescreva Order no serviço para acrescentar campos permitidos. Exemplo dentro de um serviço de usuários com acesso à base genérica:
+BaseSearchParameter defaults to page 1 with 20 records. The page size ranges from 1 to 100. OrderBy accepts Id, CreatedAt, UpdatedAt, CreatedBy and UpdatedBy. Set IsDesc to reverse the order. Override Order in the service to allow additional fields.
 
 ```csharp
 var search = new BaseSearchParameter { Page = 1, PageSize = 10, OrderBy = "CreatedAt", IsDesc = true };
 var result = await GetPagedAsync(search, select: u => new { u.Id, u.UserName }, ct: ct);
 ```
 
-## Transações
+## Transactions
 
-Injete `IUnitOfWork` e os repositórios no mesmo escopo. Inicie a transação antes das alterações. O exemplo supõe duas entidades já preparadas pelo serviço.
+Inject IUnitOfWork and the repositories into the same scope. Start the transaction before making changes. This example assumes the service has prepared two entities.
 
 ```csharp
 await using var tx = await unitOfWork.BeginTransactionAsync(ct);
@@ -144,34 +147,32 @@ repository.Add(second);
 await tx.CommitAsync(ct);
 ```
 
-CommitAsync grava as alterações pendentes e confirma a transação. RollbackAsync ou o descarte sem commit desfaz as gravações e limpa o rastreamento do contexto inteiro. Recarregue as entidades após rollback. Para uma única gravação simples, basta SaveChangesAsync.
+CommitAsync saves pending changes and commits the transaction. RollbackAsync or disposal without a commit rolls back writes and clears the entire context's change tracker. Reload entities after rollback. For a single ordinary write, SaveChangesAsync is sufficient.
 
-## Controllers, validação e erros
+## Controllers, validation and errors
 
-- Herde de BaseController para acessar CurrentUser e CorrelationId. ICurrentUser lê o identificador da claim sub, o nome de name e os papéis de role. O emissor local inclui sub e name. Não há cadastro de papéis.
-- Separe requisições e respostas em Api/DTO. Use PublicBaseDto para expor Id e PrivateBaseDto quando a auditoria puder ser exibida. A escolha do DTO não substitui autorização.
-- Crie um BaseValidator<T> especializado em Api/Validators. Registre IValidator<T> em ServiceCollectionExtensions e invoque ValidateAsync com o token de cancelamento, como em AuthController. As regras invariantes do domínio continuam nos serviços.
-- ApiExceptionHandler devolve Problem Details para validação (400), credenciais inválidas (401), acesso negado (403), registro ausente (404), conflito (409), regra de negócio (422) ou falha interna (500). Use mensagens públicas nas exceções de domínio. Erros inesperados e falhas de persistência retornam uma mensagem genérica.
-- O middleware registra em JSON método, modelo da rota, status, duração e identificador do usuário. A correlação acompanha o escopo do log. O registro de requisições não coleta corpo, senha, token ou query string.
+- Inherit from BaseController to access CurrentUser and CorrelationId. ICurrentUser reads the sub, name and role claims. The local issuer supplies sub and name. The template has no role management.
+- Keep requests and responses in Api/DTO. PublicBaseDto exposes the ID. Use PrivateBaseDto when callers may see audit fields and the version. Enforce authorization separately.
+- Derive validators from `BaseValidator<T>` in Api/Validators. Register `IValidator<T>` in ServiceCollectionExtensions and call ValidateAsync with a cancellation token as shown in AuthController. Keep domain constraints in services.
+- ApiExceptionHandler returns Problem Details for invalid requests (400), invalid credentials (401), forbidden access (403), missing records (404), conflicts (409), business rules (422), internal errors (500) and timeouts (504). Use client-safe messages in domain exceptions. HTTP errors include code and correlationId.
+- Request logs include method, route template, status, duration, user ID and correlation ID. The request middleware omits bodies, passwords, tokens and query strings. Internal error logs include exception types and stack traces. Keep sensitive EF logging disabled in production.
 
-## Configuração HTTP
+## HTTP settings
 
-| Chave | Padrão | Uso |
+| Key | Default | Purpose |
 |---|---|---|
-| Jwt:LifetimeMinutes | 30 | Duração dos tokens em minutos |
-| Cors:AllowedOrigins | [] | Sem origens externas liberadas. Use uma lista como `["https://app.exemplo.com"]`, sem barra final |
-| RateLimit:GlobalPermitLimit | 120 | Requisições por IP por janela, incluindo o login |
-| RateLimit:LoginPermitLimit | 10 | Limite adicional por IP no login |
-| RateLimit:WindowSeconds | 60 | Janela fixa em segundos. Ao exceder, a API responde 429 |
-| CorrelationId:HeaderName | X-Correlation-ID | Cabeçalho de correlação |
-| Compression:EnableForHttps | false | Brotli e Gzip em HTTP. Avalie respostas com segredos ou conteúdo refletido antes de ativar em HTTPS |
+| Jwt:LifetimeMinutes | 30 | Token lifetime in minutes |
+| Cors:AllowedOrigins | [] | No external origins by default. Use a list such as `["https://app.example.com"]` without trailing slashes |
+| RateLimit:GlobalPermitLimit | 120 | Requests per IP per window, including login |
+| RateLimit:LoginPermitLimit | 10 | Additional login limit per IP |
+| RateLimit:WindowSeconds | 60 | Fixed window in seconds. Excess requests receive 429 |
+| CorrelationId:HeaderName | X-Correlation-ID | Request and response correlation header |
+| Compression:EnableForHttps | false | Brotli and Gzip over HTTP. Review responses containing secrets or reflected input before enabling HTTPS compression |
 
-Os contadores são locais a cada instância e usam o IP observado pelo servidor. Atrás de proxy, configure encaminhamento apenas para proxies confiáveis. Reinicie a API após mudar as opções. A configuração de JWT é validada ao iniciar o servidor.
+Counters are local to each instance. Restart the API after changing settings. The server validates JWT options at startup.
 
-## Conexão e proxy
+## PostgreSQL and reverse proxies
 
-Postgres:Timeout e Postgres:CommandTimeout usam segundos. Postgres:MaxPoolSize limita o pool. Valores explícitos da conexão têm prioridade. Postgres:OpenRetries aceita de 0 a 4 tentativas adicionais de abertura assíncrona diante de falhas transitórias. Comandos SQL e transações não são repetidos.
+Postgres:Timeout and Postgres:CommandTimeout use seconds. Postgres:MaxPoolSize limits the pool. Explicit connection string values take precedence. Postgres:OpenRetries allows 0 to 4 additional asynchronous connection attempts for transient failures. The interceptor never retries SQL commands or transactions.
 
-Proxy:TrustedProxies começa vazio. Para um proxy reverso confiável, informe os IPs exatos em uma lista. A aplicação processa um salto de X-Forwarded-For e X-Forwarded-Proto. O endereço resultante é usado nos limites por IP. O proxy deve controlar esses cabeçalhos.
-
-Erros HTTP trazem code e correlationId. Para falhas internas, o log registra tipo, causa, pilha e contexto sem incluir mensagens arbitrárias da exceção no log personalizado. Não habilite dados sensíveis do EF em produção.
+Proxy:TrustedProxies defaults to an empty list. Supply exact IP addresses for trusted reverse proxies. The API processes one hop of X-Forwarded-For and X-Forwarded-Proto and uses the resulting address for per-IP limits. The proxy must control these headers.
